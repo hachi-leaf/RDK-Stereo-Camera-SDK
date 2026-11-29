@@ -7,31 +7,25 @@ from ._config import config
 from ._types import CameraIndex, FifoMode, StereoLayout
 
 
-class _Board(NamedTuple):
-    camera_buses: tuple[int, ...]
-    mipi_rx: tuple[tuple[int, int], ...]
-    reset_gpio: tuple[tuple[int, int], ...]
-    sensor_buses: tuple[int, ...]  # IMU/EEPROM buses for GS130WI and the A1 series
-    tuning_file: str | None
+class _Preset(NamedTuple):
+    fsync_camera: CameraIndex
+    imu_bus: tuple[int, ...]
+    imu_addr: int
+    imu_fifo_depth: int
 
 
-class _Module(NamedTuple):
-    left_addr: int
-    has_imu: bool
-    eeprom_on_camera_buses: bool
-
-
-_BOARDS = {
-    "RDKX5": _Board((4, 6), ((4, 2), (6, 0)), ((4, 351), (6, 353)), (4, 6), None),
-    "RDKS100": _Board((1, 2), ((1, 0), (2, 1)), (), (2,), "lib_sc132gs_linear.so"),
-    "RDKS600": _Board((4, 5), ((4, 4), (5, 5)), ((4, 411), (5, 412)), (5,), "lib_sc132gs_linear.so"),
-}
-
-_MODULES = {
-    "GS130W": _Module(left_addr=0x33, has_imu=False, eeprom_on_camera_buses=True),
-    "GS130WI": _Module(left_addr=0x30, has_imu=True, eeprom_on_camera_buses=False),
-    "A1": _Module(left_addr=0x30, has_imu=False, eeprom_on_camera_buses=False),
-    "A1P": _Module(left_addr=0x30, has_imu=True, eeprom_on_camera_buses=False),
+# Every X5 preset uses the same U211A camera wiring: bus 6 is the left eye at 0x33 and
+# bus 4 the right eye at 0x32, and both buses carry the calibration EEPROM.
+# 所有 X5 预设共用同一套 U211A 相机接线：总线 6 是左目 0x33，总线 4 是右目 0x32，
+# 两条总线都挂标定 EEPROM。
+_PRESETS = {
+    # Camera pair only: no IMU is fitted.
+    # 仅双目：没有 IMU。
+    "U211A": _Preset(CameraIndex.RIGHT, (), 0x68, 0),
+    # The same pair with an onboard ICM-42607-P on bus 6 at 0x69; its FSYNC input is
+    # wired to the left eye.
+    # 同一双目模组加板载 ICM-42607-P（总线 6，地址 0x69），FSYNC 接左目。
+    "RDKDUCK": _Preset(CameraIndex.LEFT, (6,), 0x69, 1024),
 }
 
 
@@ -42,45 +36,43 @@ def preset(device, mode, width, height, fps, odr):
     IMU rate in Hz. The result can be edited before passing it to Device.
     """
     platform = library_platform()
-    try:
-        board = _BOARDS[platform]
-        module = _MODULES[device]
-    except KeyError:
-        raise ValueError("unsupported platform/device: %s %s" % (platform, device)) from None
+    entry = _PRESETS.get(device)
+    if entry is None or platform != "RDKX5":
+        raise ValueError("unsupported platform/device: %s %s" % (platform, device))
 
     values = config()
     values["camera_config"].update(
-        bus=list(board.camera_buses),
-        left_addr=module.left_addr,
+        bus=[6, 4],
+        left_addr=0x33,
         right_addr=0x32,
         sensor_width=1088,
         sensor_height=1280,
         fps=fps,
         line_length=1400,
         frame_length=1500,
-        tuning_file=board.tuning_file,
+        tuning_file=None,
         output_width=width,
         output_height=height,
         mode=mode,
         stereo_layout=StereoLayout.NONE,
-        bus_mipi_rx=dict(board.mipi_rx),
-        bus_reset_gpio=dict(board.reset_gpio),
-        fsync_camera=CameraIndex.RIGHT,
+        bus_mipi_rx={4: 2, 6: 0},
+        bus_reset_gpio={4: 351, 6: 353},
+        fsync_camera=entry.fsync_camera,
     )
     values["imu_config"].update(
-        bus=list(board.sensor_buses) if module.has_imu else [],
-        addr=0x68,
+        bus=list(entry.imu_bus),
+        addr=entry.imu_addr,
         odr_hz=odr,
         accel_fsr_g=16,
         gyro_fsr_dps=2000,
         bw_sel=0,
     )
-    eeprom_buses = board.camera_buses if module.eeprom_on_camera_buses else board.sensor_buses
-    values["eeprom_config"].update(bus=list(eeprom_buses), addr=0x50)
+    values["eeprom_config"].update(bus=[4, 6], addr=0x50)
     values["camera_fifo"].update(depth=4, mode=FifoMode.DROP_OLD)
-    # The C presets leave this FIFO zero-initialized when there is no IMU.
+    # A preset without an IMU leaves this FIFO at the C zero-initialised state.
+    # 没有 IMU 的预设让该 FIFO 保持 C 端零初始化的状态。
     values["imu_fifo"].update(
-        depth=1024 if module.has_imu else 0,
-        mode=FifoMode.DROP_OLD if module.has_imu else FifoMode.DROP_NEW,
+        depth=entry.imu_fifo_depth,
+        mode=FifoMode.DROP_OLD if entry.imu_fifo_depth else FifoMode.DROP_NEW,
     )
     return values
