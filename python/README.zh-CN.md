@@ -157,13 +157,15 @@ bgr = cv2.cvtColor(images["left"], cv2.COLOR_YUV2BGR_NV12)
 | --- | --- |
 | `camera_config` | `bus`、`left_addr`、`right_addr`、`sensor_width`、`sensor_height`、`fps`、`line_length`、`frame_length`、`tuning_file`、`output_width`、`output_height`、`mode`、`stereo_layout`、`bus_mipi_rx`、`bus_reset_gpio`、`fsync_camera` |
 | `imu_config` | `bus`、`addr`、`odr_hz`、`accel_fsr_g`、`gyro_fsr_dps`、`bw_sel` |
-| `eeprom_config` | `bus`、`addr` |
+| `eeprom_config` | `bus`、`addr`、`from_file`（默认 `''`，使用 I2C） |
 | `camera_fifo` | `depth`、`mode` |
 | `imu_fifo` | `depth`、`mode` |
 
+在构造 `Device` 前设置 `config["eeprom_config"]["from_file"] = "calibration.dump"`，即可从文件读取 EEPROM 原始字节，扩展名不限。此时 SDK 忽略 EEPROM 的总线和地址，出错也不会回退到 I2C。相机和 IMU 的设置不受影响。新增字段改变了 C 结构体布局，请用同一份源码重新构建原生库和 Python wheel。
+
 - `bus_mipi_rx` 与 `bus_reset_gpio` 是 `{总线: 槽位}` 形式的字典，因为背后的 C 数组是稀疏查找表。`bus_num` 不是字段，等于 `len(bus)`。
 - `tuning_file` 是路径字符串或 `None`；`None` 表示不加载调优文件，这对 SDK 是有意义的取值，而不是"未设置"。
-- 其余字段取 `None` 都会在构造 `Device` 时被拒绝，避免悄悄停留在零值。
+- 对于其他实际用到的字段，`Device` 不接受 `None`。
 
 ## 特性
 

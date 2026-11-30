@@ -67,7 +67,7 @@ def preset(device, mode, width, height, fps, odr):
         gyro_fsr_dps=2000,
         bw_sel=0,
     )
-    values["eeprom_config"].update(bus=[4, 6], addr=0x50)
+    values["eeprom_config"].update(bus=[4, 6], addr=0x50, from_file="")
     values["camera_fifo"].update(depth=4, mode=FifoMode.DROP_OLD)
     # A preset without an IMU leaves this FIFO at the C zero-initialised state.
     # 没有 IMU 的预设让该 FIFO 保持 C 端零初始化的状态。

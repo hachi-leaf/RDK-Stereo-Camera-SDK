@@ -69,10 +69,10 @@ void read_intrinsics(const uint8_t *buf, CameraIntrinsics *cam, uint16_t off)
         cam->dist_coeffs[i] = read_float(buf, off + kDistOff + i * 4);
 }
 
-bool probe(base::I2cDevice &bus)
+bool probe(const Reader &source)
 {
     uint8_t buf[kHeaderSize + 1];
-    if(bus.readBurst16(0x0000, buf, sizeof(buf)) != Status::Ok)
+    if(source.read(0x0000, buf, sizeof(buf)) != Status::Ok)
         return false;
 
     uint16_t sum = 0;
@@ -84,13 +84,13 @@ bool probe(base::I2cDevice &bus)
     return memcmp(buf, kHeader, kHeaderSize) == 0;
 }
 
-Status read(base::I2cDevice &bus, StereoImuModel *out)
+Status read(const Reader &source, StereoImuModel *out)
 {
     if(!out)
         return Status::ParamError;
 
     uint8_t buf[kSize];
-    if(bus.readBurst16(0x0000, buf, sizeof(buf)) != Status::Ok)
+    if(source.read(0x0000, buf, sizeof(buf)) != Status::Ok)
         return Status::HwError;
 
     if(memcmp(buf, kHeader, kHeaderSize) != 0)

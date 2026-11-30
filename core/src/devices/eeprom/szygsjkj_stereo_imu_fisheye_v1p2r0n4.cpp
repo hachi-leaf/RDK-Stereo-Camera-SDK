@@ -95,10 +95,10 @@ void compose_imu_to_ref(StereoImuModel *c, const double *imu_to_left_R,
     }
 }
 
-bool probe(base::I2cDevice &bus)
+bool probe(const Reader &source)
 {
     uint8_t buf[kHeaderSize + 1];
-    if(bus.readBurst16(0x0000, buf, sizeof(buf)) != Status::Ok)
+    if(source.read(0x0000, buf, sizeof(buf)) != Status::Ok)
         return false;
 
     uint16_t sum = 0;
@@ -110,13 +110,13 @@ bool probe(base::I2cDevice &bus)
     return memcmp(buf, kHeader, kHeaderSize) == 0;
 }
 
-Status read(base::I2cDevice &bus, StereoImuModel *out)
+Status read(const Reader &source, StereoImuModel *out)
 {
     if(!out)
         return Status::ParamError;
 
     uint8_t buf[kSize];
-    if(bus.readBurst16(0x0000, buf, sizeof(buf)) != Status::Ok)
+    if(source.read(0x0000, buf, sizeof(buf)) != Status::Ok)
         return Status::HwError;
 
     if(buf[kCamTypeOff] != kCamTypeStereoImu)
@@ -126,7 +126,7 @@ Status read(base::I2cDevice &bus, StereoImuModel *out)
     for(uint16_t i = 0; i < kImuSumLen; i++)
         imu_sum += buf[kAccelMisalign + i];
     uint8_t imu_checksum = 0;
-    if(bus.readBurst16(kImuCheckOff, &imu_checksum, 1) != Status::Ok)
+    if(source.read(kImuCheckOff, &imu_checksum, 1) != Status::Ok)
         return Status::HwError;
     if(static_cast<uint8_t>((imu_sum % 255) + 1) != imu_checksum)
         return Status::HwError;

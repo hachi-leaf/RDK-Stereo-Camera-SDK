@@ -9,13 +9,15 @@ that exist in the header purely as sparse lookup tables are dicts here::
 
 ``bus_num`` is not in the dict; it is ``len(bus)``.
 
-``None`` means "not set" and is rejected, except for ``tuning_file`` (NULL,
-load no tuning file), whose unset state is meaningful to the SDK.
+``None`` means "not set" and is rejected for fields in use, except for
+``tuning_file`` (NULL, load no tuning file). A nonempty ``from_file`` path
+makes the EEPROM bus and address unused.
 """
 
 from __future__ import annotations
 
 import copy
+import os
 
 from . import _abi
 from ._types import CameraIndex, CameraMode, FifoMode, StereoLayout
@@ -48,6 +50,14 @@ def _path(value):
     if value is None or isinstance(value, str):
         return value
     raise TypeError("expected a str or None, got %s" % type(value).__name__)
+
+
+def _eeprom_path(value):
+    if not isinstance(value, str):
+        raise TypeError("expected a str, got %s" % type(value).__name__)
+    if "\x00" in value:
+        raise ValueError("eeprom_config.from_file must not contain a NUL character")
+    return value
 
 
 def _buses(value):
@@ -103,6 +113,7 @@ _FIELDS = {
     "eeprom_config": {
         "bus": ([], _buses),
         "addr": (None, _int),
+        "from_file": ("", _eeprom_path),
     },
     "camera_fifo": {
         "depth": (None, _int),
@@ -149,6 +160,10 @@ def _validate(values):
                 "%s must be a dict, got %s" % (section, type(section_values).__name__)
             )
 
+        # Existing hand-written configs can omit only the new EEPROM path.
+        if section == "eeprom_config" and "from_file" not in section_values:
+            section_values = dict(section_values, from_file="")
+
         given = set(section_values)
         expected = set(fields)
         if given != expected:
@@ -156,6 +171,12 @@ def _validate(values):
                 "%s fields; missing=%s unknown=%s"
                 % (section, sorted(expected - given), sorted(given - expected))
             )
+
+        # Only the path is used in file mode; the EEPROM I2C values can be unset.
+        if section == "eeprom_config":
+            path = section_values["from_file"]
+            if isinstance(path, str) and path:
+                fields = {"from_file": fields["from_file"]}
 
         for name, (_, check) in fields.items():
             try:
@@ -215,8 +236,12 @@ def to_c(values):
     out.imu_config.bw_sel = imu["bw_sel"]
 
     eeprom = values["eeprom_config"]
-    _fill_bus(out.eeprom_config, eeprom["bus"])
-    out.eeprom_config.addr = eeprom["addr"]
+    from_file = eeprom.get("from_file", "")
+    # Assigning bytes to c_char_p keeps them alive on the parent structure.
+    out.eeprom_config.from_file = os.fsencode(from_file)
+    if not from_file:
+        _fill_bus(out.eeprom_config, eeprom["bus"])
+        out.eeprom_config.addr = eeprom["addr"]
 
     for name in ("camera_fifo", "imu_fifo"):
         fifo = values[name]

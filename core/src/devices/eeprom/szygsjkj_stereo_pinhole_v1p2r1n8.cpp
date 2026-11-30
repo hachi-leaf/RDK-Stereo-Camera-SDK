@@ -105,11 +105,11 @@ void read_intrinsics(const uint8_t *buf, CameraIntrinsics *cam, uint16_t off)
         cam->dist_coeffs[i] = read_float(buf, off + kDistOff + i * 4);
 }
 
-bool probe(base::I2cDevice &bus)
+bool probe(const Reader &source)
 {
     // header 15B + checksum 1B 头部 15 字节加校验和 1 字节
     uint8_t buf[kHeaderSize + 1];
-    if(bus.readBurst16(0x0000, buf, sizeof(buf)) != Status::Ok)
+    if(source.read(0x0000, buf, sizeof(buf)) != Status::Ok)
         return false;
 
     // Checksum: sum of the first 14 bytes, (sum % 255) + 1
@@ -123,13 +123,13 @@ bool probe(base::I2cDevice &bus)
     return memcmp(buf, kHeader, kHeaderSize) == 0;
 }
 
-Status read(base::I2cDevice &bus, StereoImuModel *out)
+Status read(const Reader &source, StereoImuModel *out)
 {
     if(!out)
         return Status::ParamError;
 
     uint8_t buf[kSize];
-    if(bus.readBurst16(0x0000, buf, sizeof(buf)) != Status::Ok)
+    if(source.read(0x0000, buf, sizeof(buf)) != Status::Ok)
         return Status::HwError;
 
     // Re-check the header: probe() may have matched a different model, and this driver is

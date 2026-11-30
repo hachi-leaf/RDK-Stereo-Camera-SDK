@@ -341,6 +341,9 @@ The preset values for each platform and model (buses, addresses, timing, and so 
 
 - `bus` / `bus_num`: candidate buses; `bus_num` of 0 disables EEPROM probing
 - `addr`: EEPROM I2C address
+- `from_file`: defaults to `""` (`NULL` is equivalent). Set e.g. `cfg.eeprom_config.from_file = "/data/stereo.dump";` before `dsc_init()` to skip EEPROM I2C probing. The file must contain raw bytes from offset 0 of a supported EEPROM map, including its header and checksums; its extension does not matter. A missing or invalid image fails initialization without falling back to I2C. Camera and IMU access is unchanged.
+
+This field changes the layout of `dsc_config_t`. Rebuild applications (including the ROS node) and use the matching Python binding and native library together.
 
 **camera_fifo / imu_fifo**
 

@@ -400,12 +400,25 @@ dsc_err_t dsc_init(
     if(cfg->camera_fifo.depth < 2)return DSC_PARAM_ERROR;
     if(cfg->imu_config.bus_num > 0 && cfg->imu_fifo.depth < 2)return DSC_PARAM_ERROR;
 
-    for(std::size_t i = 0; i < cfg->eeprom_config.bus_num; i++){
-        dev->eeprom.reset(
-            new eeprom::Eeprom(cfg->eeprom_config.bus[i], cfg->eeprom_config.addr));
-        if(*dev->eeprom)break;
+    const auto &ec = cfg->eeprom_config;
+    std::unique_ptr<eeprom::Eeprom> calibration;
+    if(ec.from_file && ec.from_file[0] != '\0'){
+        calibration = std::make_unique<eeprom::Eeprom>(ec.from_file);
+        if(!*calibration)return DSC_NOT_FOUND;
+    } else {
+        for(std::size_t i = 0; i < ec.bus_num; ++i){
+            auto candidate = std::make_unique<eeprom::Eeprom>(ec.bus[i], ec.addr);
+            if(*candidate){
+                calibration = std::move(candidate);
+                break;
+            }
+        }
     }
-    if(dev->eeprom && !*dev->eeprom)dev->eeprom.reset();
+    if(calibration){
+        const Status st = calibration->read(&dev->cal_internal);
+        if(st != Status::Ok)return to_err(st);
+        dev->eeprom = std::move(calibration);
+    }
 
     for(std::size_t i = 0; i < cfg->imu_config.bus_num; i++) {
         dev->imu.reset(
@@ -426,11 +439,6 @@ dsc_err_t dsc_init(
         cfg->camera_fifo.depth, static_cast<FifoMode>(cfg->camera_fifo.mode), free_frame_pair));
     dev->imu_fifo.reset(new base::Fifo<dsc_imu_packet_t>(
         cfg->imu_fifo.depth, static_cast<FifoMode>(cfg->imu_fifo.mode)));
-
-    if(dev->eeprom) {
-        Status st = dev->eeprom->read(&dev->cal_internal);
-        if(st != Status::Ok)return to_err(st);
-    }
 
     if(dev->imu) {
         ImuConfig ic{};

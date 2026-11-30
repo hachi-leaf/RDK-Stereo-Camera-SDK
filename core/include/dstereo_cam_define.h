@@ -46,7 +46,7 @@
         .odr_hz = (odr_), .accel_fsr_g = 16, .gyro_fsr_dps = 2000,          \
         .bw_sel = 0,                                                        \
     },                                                                      \
-    .eeprom_config = { .bus = {4, 6}, .bus_num = 2, .addr = 0x50 },         \
+    .eeprom_config = { .bus = {4, 6}, .bus_num = 2, .addr = 0x50, .from_file = "" }, \
     .camera_fifo = { .depth = 4,    .mode = DSC_FIFO_DROP_OLD },            \
 }
 
@@ -72,7 +72,7 @@
         .odr_hz = (odr_), .accel_fsr_g = 16, .gyro_fsr_dps = 2000,          \
         .bw_sel = 0,                                                        \
     },                                                                      \
-    .eeprom_config = { .bus = {4, 6}, .bus_num = 2, .addr = 0x50 },         \
+    .eeprom_config = { .bus = {4, 6}, .bus_num = 2, .addr = 0x50, .from_file = "" }, \
     .camera_fifo = { .depth = 4,    .mode = DSC_FIFO_DROP_OLD },            \
     .imu_fifo    = { .depth = 1024, .mode = DSC_FIFO_DROP_OLD },            \
 }

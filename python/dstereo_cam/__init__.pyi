@@ -97,9 +97,13 @@ class ImuConfig(TypedDict):
     bw_sel: int
 
 
-class EepromConfig(TypedDict):
+class _EepromI2CConfig(TypedDict):
     bus: list[int]
     addr: int
+
+
+class EepromConfig(_EepromI2CConfig, total=False):
+    from_file: str
 
 
 class FifoConfig(TypedDict):

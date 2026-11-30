@@ -340,6 +340,9 @@ cfg.camera_fifo.depth = 8;    /* 相机帧 FIFO 深度 */
 
 - `bus` / `bus_num`：候选总线；`bus_num` 为 0 表示不探测 EEPROM
 - `addr`：EEPROM 的 I2C 地址
+- `from_file`：默认为 `""`（`NULL` 等效）。在 `dsc_init()` 前设置，例如 `cfg.eeprom_config.from_file = "/data/stereo.dump";`，可跳过 EEPROM 的 I2C 探测。文件从偏移 0 开始存放受支持 EEPROM MAP 的原始字节，包含原有头部和校验和，不限扩展名。文件缺失或无效时初始化失败，不回退到 I2C；相机和 IMU 仍按原配置访问。
+
+此字段改变了 `dsc_config_t` 的内存布局。应用程序（含 ROS 节点）须重新编译，Python 封装与原生库也须配套使用。
 
 **camera_fifo / imu_fifo**
 

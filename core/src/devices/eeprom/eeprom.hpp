@@ -12,12 +12,29 @@
 #define DSC_DEVICES_EEPROM_EEPROM_HPP
 
 #include <cstdint>
+#include <optional>
 
 #include "base/i2c/i2c.hpp"
 #include "types.hpp"
 
 namespace dsc {
 namespace eeprom {
+
+// Model parsers address the same bytes in an I2C EEPROM and in a raw dump.
+// 无论来源是 I2C EEPROM 还是原始镜像，型号解析器都按相同的字节偏移读取。
+class Reader {
+public:
+    Reader(uint8_t bus, uint8_t addr) : bus_(std::in_place, bus, addr) {}
+    explicit Reader(const char *path);
+    ~Reader();
+
+    explicit operator bool() const { return bus_ ? bus_->is_open() : file_fd_ >= 0; }
+    Status read(uint16_t offset, uint8_t *buf, uint32_t len) const;
+
+private:
+    std::optional<base::I2cDevice> bus_;
+    int file_fd_ = -1;
+};
 
 /**
  * One EEPROM layout (vendor + model + version), used as the vtable of a detected device.
@@ -41,18 +58,18 @@ struct ModelDesc{
      * on a mismatching device (it is called for every registered model in turn).
      * 探测函数，用于探测 EEPROM，由各驱动实现
      */
-    bool   (*probe)(base::I2cDevice &bus);
+    bool   (*probe)(const Reader &source);
 
     /**
      * Read hook: fill @p out completely, see Eeprom::read() for the contract.
      * 读取函数：完整填充 @p out，具体契约见 Eeprom::read()。
      */
-    Status (*read) (base::I2cDevice &bus, StereoImuModel *out);
+    Status (*read) (const Reader &source, StereoImuModel *out);
 };
 
 /**
- * Calibration EEPROM attached to an I2C bus.
- * EEPROM 类
+ * Calibration read from an I2C EEPROM or an offline image of the same layout.
+ * 从 I2C EEPROM 或布局相同的离线镜像中读取标定数据。
  */
 class Eeprom {
 public:
@@ -63,6 +80,7 @@ public:
      * @param addr EEPROM 的 7 位 I2C 地址（通常为 0x50）。
      */
     Eeprom(uint8_t bus, uint8_t addr);
+    explicit Eeprom(const char *path);
     ~Eeprom() = default;
 
     // non-copyable
@@ -104,7 +122,8 @@ public:
     const char *info() const;
 
 private:
-    base::I2cDevice  bus_;
+    void match_model();
+    Reader source_;
     const ModelDesc *desc_ = nullptr;
 };
 

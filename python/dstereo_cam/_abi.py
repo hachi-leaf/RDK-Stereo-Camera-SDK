@@ -132,6 +132,7 @@ class dsc_eeprom_config_t(C.Structure):
         ("bus", C.c_uint8 * 32),
         ("bus_num", C.c_size_t),
         ("addr", C.c_uint8),
+        ("from_file", C.c_char_p),  # NULL or empty = use I2C
     ]
 
 

@@ -158,13 +158,15 @@ The configuration is a plain nested dict with five sections, mirroring `dsc_conf
 | --- | --- |
 | `camera_config` | `bus`, `left_addr`, `right_addr`, `sensor_width`, `sensor_height`, `fps`, `line_length`, `frame_length`, `tuning_file`, `output_width`, `output_height`, `mode`, `stereo_layout`, `bus_mipi_rx`, `bus_reset_gpio`, `fsync_camera` |
 | `imu_config` | `bus`, `addr`, `odr_hz`, `accel_fsr_g`, `gyro_fsr_dps`, `bw_sel` |
-| `eeprom_config` | `bus`, `addr` |
+| `eeprom_config` | `bus`, `addr`, `from_file` (default `''`: use I2C) |
 | `camera_fifo` | `depth`, `mode` |
 | `imu_fifo` | `depth`, `mode` |
 
+Set `config["eeprom_config"]["from_file"] = "calibration.dump"` before constructing `Device` to read raw EEPROM bytes from a file (any extension). The SDK ignores the EEPROM bus and address and does not fall back to I2C on error. Camera and IMU settings are unchanged. Rebuild the native library and Python wheel from the same checkout: this field changes the C struct layout.
+
 - `bus_mipi_rx` and `bus_reset_gpio` are `{bus: slot}` dicts, since the C arrays behind them are sparse lookup tables. `bus_num` is not a field; it is `len(bus)`.
 - `tuning_file` is a `str` path or `None`; `None` means load no tuning file, which is meaningful to the SDK rather than "unset".
-- Every other `None` is rejected when the `Device` is constructed, so nothing silently stays at zero.
+- `Device` rejects `None` for all other fields in use.
 
 ## Features
 

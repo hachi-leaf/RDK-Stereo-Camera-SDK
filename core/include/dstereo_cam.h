@@ -134,6 +134,7 @@ typedef struct dsc_eeprom_config_s{
     uint8_t bus[32]; /**< I2C bus of the EEPROM that stores the calibration parameters; only the first bus_num entries are valid. 存储标定参数的 EEPROM 所在的 I2C 总线号，前 bus_num 个值有效。 */
     size_t bus_num; /**< Number of valid entries in bus; 0 disables EEPROM probing. bus 中有效条目的数量；0 表示禁用 EEPROM 探测。 */
     uint8_t addr; /**< EEPROM I2C address. EEPROM 的 I2C 地址。 */
+    const char *from_file; /**< Raw EEPROM image path for dsc_init(); NULL or "" selects I2C. dsc_init() 读取的 EEPROM 原始镜像路径；NULL 或空字符串使用 I2C。 */
 }dsc_eeprom_config_t;
 
 /**
@@ -208,10 +209,13 @@ void dsc_destroy(
     dsc_device_t *dev);
 
 /**
- * @brief Initialize the device: probe EEPROM/IMU along the candidate buses in order,
- *        load the calibration, configure the camera and the IMU (streaming stays off).
- * @brief 初始化设备：按顺序沿候选总线探测 EEPROM/IMU，加载标定数据，
- *        配置相机和 IMU（此时不启动数据流）。
+ * @brief Load calibration and configure the camera and IMU without starting capture.
+ * @brief 加载标定数据并配置相机与 IMU，不启动采集。
+ *
+ * A nonempty eeprom_config.from_file replaces EEPROM I2C probing. File offsets match
+ * EEPROM addresses; the filename extension is ignored. An invalid file fails initialization.
+ * eeprom_config.from_file 非空时从文件读取，不探测 I2C EEPROM。文件偏移对应 EEPROM 地址，
+ * 不限制扩展名；文件无效时初始化失败。
  *
  * EEPROM and IMU probing are optional. RAW mode can operate without EEPROM
  * calibration; RESIZE and RECT require it because initialization updates the
@@ -229,10 +233,10 @@ void dsc_destroy(
  * @retval DSC_PARAM_ERROR 参数、配置字段或调用顺序无效。
  * @retval DSC_UNSUPPORTED The requested hardware configuration is unsupported.
  * @retval DSC_UNSUPPORTED 请求的硬件配置不受支持。
- * @retval DSC_NOT_FOUND The stereo camera could not be detected.
- * @retval DSC_NOT_FOUND 无法检测到立体相机。
- * @retval DSC_HW_ERROR Device communication or pipeline setup failed.
- * @retval DSC_HW_ERROR 设备通信或流水线设置失败。
+ * @retval DSC_NOT_FOUND The stereo camera was not detected, or the selected file could not be opened or matched to an EEPROM layout.
+ * @retval DSC_NOT_FOUND 未检测到双目相机，或指定文件无法打开、未匹配到 EEPROM 布局。
+ * @retval DSC_HW_ERROR Reading calibration, device communication, or pipeline setup failed.
+ * @retval DSC_HW_ERROR 标定读取、设备通信或流水线设置失败。
  */
 dsc_err_t dsc_init(
     dsc_device_t *dev,
