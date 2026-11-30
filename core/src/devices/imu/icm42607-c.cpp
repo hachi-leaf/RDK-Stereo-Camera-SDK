@@ -264,11 +264,7 @@ Status read(base::I2cDevice &bus, ImuHwFifo16Packet *out, std::size_t cap, std::
         s.gyro[0]  = static_cast<int16_t>((p[7]  << 8) | p[8]);
         s.gyro[1]  = static_cast<int16_t>((p[9]  << 8) | p[10]);
         s.gyro[2]  = static_cast<int16_t>((p[11] << 8) | p[12]);
-        // The SDK converts with the 42688 scale (2.07 LSB/degC); this part uses
-        // 1.983, so the stored code is pre-scaled to land on the right value.
-        // SDK 按 42688 的刻度（2.07 LSB/degC）换算；本器件的刻度是 1.983，因此先把存储的
-        // 原始码预缩放，使其落到正确的数值上。
-        s.temp     = static_cast<int8_t>(p[13] * (2.07f / 1.983f));
+        s.temp = static_cast<int8_t>(p[13]);
 
         // When the header is not F-SYNC, this field is a normal timestamp, not an edge offset; set 0 to avoid misuse
         // 当头部不是 F-SYNC 时，该字段是普通时间戳，而不是边沿偏移；置 0 以避免误用
